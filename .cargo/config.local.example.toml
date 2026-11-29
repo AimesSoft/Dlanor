@@ -1,0 +1,6 @@
+# Copy to .cargo/config.toml to build Dlanor against a local Bern checkout
+# beside it (../Bern). `.cargo/config.toml` is ignored by git; only commit
+# Cargo.lock generated without `.cargo/config.toml`.
+
+[patch."https://github.com/AimesSoft/Bern.git"]
+bern = { path = "../Bern/crates/bern" }

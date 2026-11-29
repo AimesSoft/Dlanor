@@ -1,0 +1,28 @@
+[workspace]
+resolver = "3"
+members = ["protocol", "engine", "ui"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT"
+repository = "https://github.com/MCDFsteve/Dlanor"
+publish = false
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[workspace.dependencies]
+bern = { git = "https://github.com/AimesSoft/Bern.git", rev = "e5836f39d958cf2be337eeb42d3543baf7490801" }
+dlanor-protocol = { path = "protocol" }
+jwalk = "0.9"
+rayon = "1"
+filesize = "0.2"
+sysinfo = { version = "0.40", default-features = false, features = ["disk"] }
+kondo-lib = "0.9"
+remove_dir_all = "1.0"
+toml = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"

@@ -1,0 +1,51 @@
+# Dlanor: cross-platform disk space visualizer & build artifact cleaner.
+
+[app]
+id = "dlanor"
+bundle_id = "com.mcdfsteve.dlanor"
+version = "0.1.0"
+name = { "zh-Hans" = "Dlanor", "en" = "Dlanor" }
+
+[languages]
+supported = ["zh-Hans", "en"]
+default = "zh-Hans"
+strict = true
+
+[theme]
+mode = "system"
+
+[layouts]
+compact_below = 720
+medium_below = 1080
+expanded_below = 1440
+
+[protocol]
+package = "dlanor-protocol"
+source = "protocol/src/lib.rs"
+
+[engine]
+package = "dlanor-engine"
+path = "engine"
+type = "dlanor_engine::DlanorEngine"
+
+[ui]
+package = "dlanor-ui"
+sources = ["ui/src/lib.rs"]
+root = "app"
+
+[targets.macos]
+platform = "macos"
+channels = ["ipc"]
+
+[targets.windows]
+platform = "windows"
+channels = ["ipc"]
+
+[targets.linux]
+platform = "linux"
+channels = ["ipc"]
+
+[targets.android]
+platform = "android"
+channels = ["ipc"]
+android = { all_files_access = true }
