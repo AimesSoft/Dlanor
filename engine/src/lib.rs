@@ -1484,4 +1484,11 @@ impl dlanor::Commands for DlanorEngine {
         self.state.settings_focus_seq += 1;
         Ok(())
     }
+
+    fn open_url(&mut self, url: String) -> Result<(), CommandError> {
+        if !bern::platform::can_open_https(&url) {
+            return Err(CommandError::new("invalid_url", format!("不支持的链接：{url}")));
+        }
+        bern::platform::open_https(&url)
+    }
 }

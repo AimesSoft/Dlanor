@@ -431,5 +431,8 @@ pub mod dlanor {
 
         #[idempotent]
         fn open_settings(&mut self) -> Result<(), CommandError>;
+
+        #[errors("invalid_url", "platform_unavailable")]
+        fn open_url(&mut self, url: String) -> Result<(), CommandError>;
     }
 }

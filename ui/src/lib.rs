@@ -146,6 +146,20 @@ pub enum VizMode {
     Treemap,
 }
 
+#[bern::value]
+pub enum SettingsTab {
+    #[label(tr! { "zh-Hans" => "任务栏", "en" => "Status Bar" })]
+    StatusBar,
+    #[label(tr! { "zh-Hans" => "关于", "en" => "About" })]
+    About,
+}
+
+#[bern::session]
+pub struct SettingsDraft {
+    #[initial(SettingsTab::StatusBar)]
+    pub tab: SettingsTab,
+}
+
 #[bern::session]
 pub struct DlanorDraft {
     #[initial(SideTab::Dir)]
@@ -189,9 +203,9 @@ pub fn app(
                 role: settings,
                 initial: closed,
                 width: 480,
-                height: 520,
+                height: 580,
                 min_width: 420,
-                min_height: 440
+                min_height: 460
             ) {
                 settings_view(app: app)
             }
@@ -600,131 +614,223 @@ pub fn tray_panel_view(app: dlanor::Client, windows: AppWindows) -> impl View {
 }
 
 #[component]
-pub fn settings_view(app: dlanor::Client) -> impl View {
+pub fn settings_view(app: dlanor::Client, #[session] settings: SettingsDraft) -> impl View {
     ui! {
-        Column(gap: 0) {
-            Row(gap: 14, padding_x: 20, padding_y: 16, align: center) {
-                Image(
-                    source: app.tray_preview_source,
-                    label: app.tray_volume_name,
-                    width: 48,
-                    height: 48,
-                    fit: contain
-                )
-                Column(gap: 2, align: leading) {
-                    Text(content: app.tray_volume_name, style: headline, lines: 1)
-                    Text(
-                        content: tr! {
-                            "zh-Hans" => "已用 {pct} · 可用 {free}",
-                            "en" => "{pct} used · {free} free";
-                            pct: app.tray_percent_label,
-                            free: app.tray_free_label
-                        },
-                        style: callout,
-                        emphasis: secondary
-                    )
-                }
-                Spacer
-                Row(gap: 5, padding_x: 10, padding_y: 6, align: center) {
-                    Image(
-                        source: app.tray_icon_source,
-                        label: app.tray_volume_name,
-                        width: 18,
-                        height: 18,
-                        fit: contain
-                    )
-                    if app.tray_title != "" {
-                        Text(content: app.tray_title, style: callout)
+        Tabs(id: settings_tabs, selection: settings.tab) {
+            Tab(
+                value: SettingsTab::StatusBar,
+                label: tr! { "zh-Hans" => "任务栏", "en" => "Status Bar" },
+                icon: "gearshape"
+            ) {
+                Column(gap: 0) {
+                    Row(gap: 14, padding_x: 20, padding_y: 16, align: center) {
+                        Image(
+                            source: app.tray_preview_source,
+                            label: app.tray_volume_name,
+                            width: 48,
+                            height: 48,
+                            fit: contain
+                        )
+                        Column(gap: 2, align: leading) {
+                            Text(content: app.tray_volume_name, style: headline, lines: 1)
+                            Text(
+                                content: tr! {
+                                    "zh-Hans" => "已用 {pct} · 可用 {free}",
+                                    "en" => "{pct} used · {free} free";
+                                    pct: app.tray_percent_label,
+                                    free: app.tray_free_label
+                                },
+                                style: callout,
+                                emphasis: secondary
+                            )
+                        }
+                        Spacer
+                        Row(gap: 5, padding_x: 10, padding_y: 6, align: center) {
+                            Image(
+                                source: app.tray_icon_source,
+                                label: app.tray_volume_name,
+                                width: 18,
+                                height: 18,
+                                fit: contain
+                            )
+                            if app.tray_title != "" {
+                                Text(content: app.tray_title, style: callout)
+                            }
+                        }
+                    }
+
+                    Divider
+
+                    ScrollView {
+                        Form {
+                            Section(title: tr! { "zh-Hans" => "任务栏", "en" => "Status Bar" }) {
+                                Switch(
+                                    id: settings_tray_enabled,
+                                    label: tr! { "zh-Hans" => "显示磁盘圆环", "en" => "Show Disk Ring" },
+                                    checked: app.tray_enabled
+                                ) => app.set_tray_enabled(app.tray_enabled)
+
+                                Switch(
+                                    id: settings_login_item,
+                                    label: tr! { "zh-Hans" => "登录时自动启动", "en" => "Open at Login" },
+                                    login_item: true
+                                )
+
+                                Picker(
+                                    id: settings_tray_volume,
+                                    label: tr! { "zh-Hans" => "监控磁盘", "en" => "Volume" },
+                                    selected: app.tray_volume_id,
+                                    items: app.volumes,
+                                    key: id,
+                                    item_label: name,
+                                    style: menu
+                                ) => app.set_tray_volume(app.tray_volume_id)
+
+                                Picker(
+                                    id: settings_tray_title_mode,
+                                    label: tr! { "zh-Hans" => "附加文字", "en" => "Label" },
+                                    selected: app.tray_title_mode,
+                                    style: segmented
+                                ) => app.set_tray_title_mode(app.tray_title_mode)
+                            }
+
+                            Section(title: tr! { "zh-Hans" => "圆环外观", "en" => "Ring Style" }) {
+                                Picker(
+                                    id: settings_ring_style,
+                                    label: tr! { "zh-Hans" => "样式", "en" => "Shape" },
+                                    selected: app.tray_ring_style,
+                                    style: segmented
+                                ) => app.set_tray_ring_style(app.tray_ring_style)
+
+                                Picker(
+                                    id: settings_color_mode,
+                                    label: tr! { "zh-Hans" => "配色", "en" => "Color" },
+                                    selected: app.tray_color_mode,
+                                    style: segmented
+                                ) => app.set_tray_color_mode(app.tray_color_mode)
+
+                                Row(gap: 6, align: center) {
+                                    Text(
+                                        content: tr! { "zh-Hans" => "警戒阈值", "en" => "Alert Threshold" },
+                                        style: callout
+                                    )
+                                    Spacer
+                                    Switch(
+                                        id: warn_75,
+                                        label: tr! { "zh-Hans" => "75%", "en" => "75%" },
+                                        checked: app.tray_warn_threshold == 75,
+                                        style: button
+                                    ) => app.set_tray_warn_threshold(75)
+                                    Switch(
+                                        id: warn_80,
+                                        label: tr! { "zh-Hans" => "80%", "en" => "80%" },
+                                        checked: app.tray_warn_threshold == 80,
+                                        style: button
+                                    ) => app.set_tray_warn_threshold(80)
+                                    Switch(
+                                        id: warn_85,
+                                        label: tr! { "zh-Hans" => "85%", "en" => "85%" },
+                                        checked: app.tray_warn_threshold == 85,
+                                        style: button
+                                    ) => app.set_tray_warn_threshold(85)
+                                    Switch(
+                                        id: warn_90,
+                                        label: tr! { "zh-Hans" => "90%", "en" => "90%" },
+                                        checked: app.tray_warn_threshold == 90,
+                                        style: button
+                                    ) => app.set_tray_warn_threshold(90)
+                                    Switch(
+                                        id: warn_95,
+                                        label: tr! { "zh-Hans" => "95%", "en" => "95%" },
+                                        checked: app.tray_warn_threshold == 95,
+                                        style: button
+                                    ) => app.set_tray_warn_threshold(95)
+                                }
+                            }
+                        }
                     }
                 }
             }
 
-            Divider
-
-            ScrollView {
-                Form {
-                    Section(title: tr! { "zh-Hans" => "任务栏", "en" => "Status Bar" }) {
-                        Switch(
-                            id: settings_tray_enabled,
-                            label: tr! { "zh-Hans" => "显示磁盘圆环", "en" => "Show Disk Ring" },
-                            checked: app.tray_enabled
-                        ) => app.set_tray_enabled(app.tray_enabled)
-
-                        Switch(
-                            id: settings_login_item,
-                            label: tr! { "zh-Hans" => "登录时自动启动", "en" => "Open at Login" },
-                            login_item: true
+            Tab(
+                value: SettingsTab::About,
+                label: tr! { "zh-Hans" => "关于", "en" => "About" },
+                icon: "info.circle"
+            ) {
+                Column(gap: 0) {
+                    Row(gap: 14, padding_x: 20, padding_y: 18, align: center) {
+                        Image(
+                            source: "assets/mark.png",
+                            width: 56,
+                            height: 56,
+                            label: tr! { "zh-Hans" => "Dlanor", "en" => "Dlanor" }
                         )
-
-                        Picker(
-                            id: settings_tray_volume,
-                            label: tr! { "zh-Hans" => "监控磁盘", "en" => "Volume" },
-                            selected: app.tray_volume_id,
-                            items: app.volumes,
-                            key: id,
-                            item_label: name,
-                            style: menu
-                        ) => app.set_tray_volume(app.tray_volume_id)
-
-                        Picker(
-                            id: settings_tray_title_mode,
-                            label: tr! { "zh-Hans" => "附加文字", "en" => "Label" },
-                            selected: app.tray_title_mode,
-                            style: segmented
-                        ) => app.set_tray_title_mode(app.tray_title_mode)
+                        Column(gap: 3, align: leading) {
+                            Row(gap: 8, align: center) {
+                                Text(content: tr! { "zh-Hans" => "Dlanor", "en" => "Dlanor" }, style: title2)
+                                Text(content: tr! { "zh-Hans" => "v0.1.0", "en" => "v0.1.0" }, style: callout, emphasis: secondary)
+                            }
+                            Text(
+                                content: tr! {
+                                    "zh-Hans" => "跨平台原生磁盘空间透视与构建产物清理工具",
+                                    "en" => "Cross-platform native disk space visualizer & build artifact cleaner"
+                                },
+                                style: callout,
+                                emphasis: secondary
+                            )
+                        }
+                        Spacer
                     }
 
-                    Section(title: tr! { "zh-Hans" => "圆环外观", "en" => "Ring Style" }) {
-                        Picker(
-                            id: settings_ring_style,
-                            label: tr! { "zh-Hans" => "样式", "en" => "Shape" },
-                            selected: app.tray_ring_style,
-                            style: segmented
-                        ) => app.set_tray_ring_style(app.tray_ring_style)
+                    Divider
 
-                        Picker(
-                            id: settings_color_mode,
-                            label: tr! { "zh-Hans" => "配色", "en" => "Color" },
-                            selected: app.tray_color_mode,
-                            style: segmented
-                        ) => app.set_tray_color_mode(app.tray_color_mode)
+                    ScrollView {
+                        Form {
+                            Section {
+                                Row(gap: 10, align: center) {
+                                    Text(content: tr! { "zh-Hans" => "版本", "en" => "Version" }, style: body)
+                                    Spacer
+                                    Text(content: tr! { "zh-Hans" => "0.1.0", "en" => "0.1.0" }, style: callout, emphasis: secondary)
+                                }
+                                Row(gap: 10, align: center) {
+                                    Text(content: tr! { "zh-Hans" => "原生引擎", "en" => "Framework" }, style: body)
+                                    Spacer
+                                    Text(content: tr! { "zh-Hans" => "Rust · Bern", "en" => "Rust · Bern" }, style: callout, emphasis: secondary)
+                                }
+                                Row(gap: 10, align: center) {
+                                    Text(content: tr! { "zh-Hans" => "开源协议", "en" => "License" }, style: body)
+                                    Spacer
+                                    Text(content: tr! { "zh-Hans" => "MIT License", "en" => "MIT License" }, style: callout, emphasis: secondary)
+                                }
+                            }
 
-                        Row(gap: 6, align: center) {
-                            Text(
-                                content: tr! { "zh-Hans" => "警戒阈值", "en" => "Alert Threshold" },
-                                style: callout
-                            )
-                            Spacer
-                            Switch(
-                                id: warn_75,
-                                label: tr! { "zh-Hans" => "75%", "en" => "75%" },
-                                checked: app.tray_warn_threshold == 75,
-                                style: button
-                            ) => app.set_tray_warn_threshold(75)
-                            Switch(
-                                id: warn_80,
-                                label: tr! { "zh-Hans" => "80%", "en" => "80%" },
-                                checked: app.tray_warn_threshold == 80,
-                                style: button
-                            ) => app.set_tray_warn_threshold(80)
-                            Switch(
-                                id: warn_85,
-                                label: tr! { "zh-Hans" => "85%", "en" => "85%" },
-                                checked: app.tray_warn_threshold == 85,
-                                style: button
-                            ) => app.set_tray_warn_threshold(85)
-                            Switch(
-                                id: warn_90,
-                                label: tr! { "zh-Hans" => "90%", "en" => "90%" },
-                                checked: app.tray_warn_threshold == 90,
-                                style: button
-                            ) => app.set_tray_warn_threshold(90)
-                            Switch(
-                                id: warn_95,
-                                label: tr! { "zh-Hans" => "95%", "en" => "95%" },
-                                checked: app.tray_warn_threshold == 95,
-                                style: button
-                            ) => app.set_tray_warn_threshold(95)
+                            Section(
+                                footer: tr! {
+                                    "zh-Hans" => "名字来自《海猫鸣泣之时》的德拉诺尔·A·诺克斯（Dlanor A. Knox），与其他同名作品或角色无关。",
+                                    "en" => "Named after Dlanor A. Knox from Umineko When They Cry."
+                                }
+                            ) {
+                                Button(
+                                    id: about_open_github,
+                                    label: tr! { "zh-Hans" => "GitHub 仓库", "en" => "GitHub Repository" },
+                                    icon: "link",
+                                    width: fill
+                                ) => app.open_url("https://github.com/MCDFsteve/Dlanor")
+
+                                Button(
+                                    id: about_open_releases,
+                                    label: tr! { "zh-Hans" => "版本发布与下载", "en" => "Releases & Downloads" },
+                                    icon: "arrow.down.circle",
+                                    width: fill
+                                ) => app.open_url("https://github.com/MCDFsteve/Dlanor/releases")
+
+                                Button(
+                                    id: about_open_bern,
+                                    label: tr! { "zh-Hans" => "Bern 框架", "en" => "Bern Framework" },
+                                    icon: "globe",
+                                    width: fill
+                                ) => app.open_url("https://github.com/AimesSoft/Bern")
+                            }
                         }
                     }
                 }
