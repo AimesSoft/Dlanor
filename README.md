@@ -57,7 +57,7 @@
   <sub>同心环（Orbital）空间透视视图：三层扇区占比、绯红高亮构建产物、目录结构下钻与中央收集井</sub>
 </p>
 
-## 新功能：任务栏磁盘圆环与迷你浮窗 / Status Bar Disk Ring
+## 任务栏磁盘圆环 / Status Bar Disk Ring
 
 无需打开主窗口，在系统菜单栏 / 任务栏即可实时掌握磁盘剩余空间与占用压力：
 
@@ -87,8 +87,8 @@
 ## 核心功能 / Features
 
 - **原生高速冷扫 + 聚焦级快照秒开**：
-  - 底层调用各平台原生批量目录读取 API（macOS `getattrlistbulk(2)` + APFS Firmlink 桥接、Windows `FindFirstFileExW` 大缓冲、Linux / Android `opendir` + `fstatat`），结合 Arena 扁平索引树、`rayon` 工作窃取并行扫描与 64 分片硬链接去重，大幅提升百万级文件扫描吞吐。
-  - 支持紧凑二进制索引快照持久化（`DLNRIDX1`），再次打开已扫描目录毫秒级秒开；macOS 端额外接入系统级 `FSEvents` 游标增量追踪，自动重放离线期间目录变动并实时热更新占用数据。
+  - 底层调用各平台原生批量目录读取 API（macOS `getattrlistbulk(2)` + APFS Firmlink 桥接、Windows `FindFirstFileExW` 大缓冲、Linux / Android `opendir` + `fstatat`），结合 Arena 扁平索引树、`rayon` 工作窃取并行扫描与 64 分片硬链接去重，面向百万级文件目录高速扫描。
+  - 支持紧凑二进制索引快照持久化（`DLNRIDX1`），再次打开已扫描目录毫秒级载入；macOS 端结合系统级 `FSEvents` 游标增量追踪，自动重放离线期间目录变动并实时更新占用数据。
 - **磁盘卷总览启动页**：集中展示本地挂载存储卷的已用/可用容量与占比，提供常用目录快捷入口、文件夹拖放/点选扫描以及构建产物快扫入口。
 - **三种空间可视化视图**：支持在 **同心环（Orbital 三层扇区 + 中央收集井）**、**柱状图（Bars）** 与 **测绘网格（Squarified Treemap）** 之间自由切换；测绘网格自动聚合尾部小项，支持点击下钻与面包屑回退，并用醒目绯红高亮识别 Rust `target/` 与常见开发产物。
 - **收集井 / 待清理篮（Collector）**：浏览目录时可将待清理文件夹或文件暂存至收集井，随时核对总占用比例与条目清单，经二次确认后多线程释放空间并即时局部刷新当前视图与快照（内置根目录与非法路径保护）。
