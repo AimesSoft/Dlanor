@@ -114,7 +114,7 @@
 Dlanor 基于 [Bern](https://github.com/AimesSoft/Bern) 构建。先安装与 `Cargo.toml` 相同提交版本的 `bern-cli`：
 
 ```sh
-cargo install --locked --force --git https://github.com/AimesSoft/Bern.git --rev 6a58d82807afad077862c381c1a455759fa66409 bern-cli
+cargo install --locked --force --git https://github.com/AimesSoft/Bern.git --rev 10e4d7d0c11e53d2f4e1c596d866bfe5bf0cbc3c bern-cli
 ```
 
 获取仓库并运行测试、检查与启动应用：

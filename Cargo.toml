@@ -14,7 +14,7 @@ publish = false
 opt-level = 3
 
 [workspace.dependencies]
-bern = { git = "https://github.com/AimesSoft/Bern.git", rev = "6a58d82807afad077862c381c1a455759fa66409" }
+bern = { git = "https://github.com/AimesSoft/Bern.git", rev = "10e4d7d0c11e53d2f4e1c596d866bfe5bf0cbc3c" }
 dlanor-protocol = { path = "protocol" }
 rayon = "1"
 sysinfo = { version = "0.40", default-features = false, features = ["disk"] }
