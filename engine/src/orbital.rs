@@ -1,5 +1,5 @@
 use crate::format::{format_bytes, format_share};
-use crate::scanner::{ScanTree, display_name};
+use crate::scanner::{NodeId, ScanTree, display_name};
 use crate::treemap::pick_tone;
 use dlanor_protocol::dlanor::TileTone;
 use serde::Serialize;
@@ -84,6 +84,7 @@ pub struct StageItem {
 struct RawChild {
     name: String,
     path: Option<PathBuf>,
+    node_id: Option<NodeId>,
     size_bytes: u64,
     is_dir: bool,
     is_rust_target: bool,
@@ -96,19 +97,15 @@ pub fn build_orbital_arcs(
     current: &Path,
     collector_paths: &HashSet<String>,
 ) -> Vec<OrbitalArc> {
-    let dir_path = if tree.nodes.contains_key(current) {
-        current
-    } else {
-        &tree.root
-    };
-    let Some(root_node) = tree.nodes.get(dir_path) else {
+    let dir_id = tree.find_path(current).unwrap_or(0);
+    let Some(root_node) = tree.node(dir_id) else {
         return Vec::new();
     };
     if root_node.total_bytes == 0 {
         return Vec::new();
     }
 
-    let ring1_raw = collect_sorted_children(tree, dir_path);
+    let ring1_raw = collect_sorted_children(tree, dir_id);
     if ring1_raw.is_empty() {
         return Vec::new();
     }
@@ -160,14 +157,14 @@ pub fn build_orbital_arcs(
         });
 
         let span1 = e1 - s1;
-        let Some(ref child_dir1) = raw1.path else {
+        let Some(child_id1) = raw1.node_id else {
             continue;
         };
         if !raw1.is_dir || span1 < 5.0 || raw1.size_bytes == 0 {
             continue;
         }
 
-        let ring2_raw = collect_sorted_children(tree, child_dir1);
+        let ring2_raw = collect_sorted_children(tree, child_id1);
         if ring2_raw.is_empty() {
             continue;
         }
@@ -211,14 +208,14 @@ pub fn build_orbital_arcs(
             });
 
             let span2 = e2 - s2;
-            let Some(ref child_dir2) = raw2.path else {
+            let Some(child_id2) = raw2.node_id else {
                 continue;
             };
             if !raw2.is_dir || span2 < 6.0 || raw2.size_bytes == 0 {
                 continue;
             }
 
-            let ring3_raw = collect_sorted_children(tree, child_dir2);
+            let ring3_raw = collect_sorted_children(tree, child_id2);
             if ring3_raw.is_empty() {
                 continue;
             }
@@ -282,19 +279,15 @@ pub fn build_stage_items_json(
     current: &Path,
     collector_paths: &HashSet<String>,
 ) -> String {
-    let dir_path = if tree.nodes.contains_key(current) {
-        current
-    } else {
-        &tree.root
-    };
-    let Some(root_node) = tree.nodes.get(dir_path) else {
+    let dir_id = tree.find_path(current).unwrap_or(0);
+    let Some(root_node) = tree.node(dir_id) else {
         return "[]".to_string();
     };
     if root_node.total_bytes == 0 {
         return "[]".to_string();
     }
 
-    let items = collect_sorted_children(tree, dir_path);
+    let items = collect_sorted_children(tree, dir_id);
     let mut out = Vec::with_capacity(items.len());
     let mut palette_idx = 0usize;
 
@@ -343,54 +336,55 @@ pub fn build_stage_items_json(
     serde_json::to_string(&out).unwrap_or_else(|_| "[]".to_string())
 }
 
-/// Collect verifiable Rust `target/` and dev build artifact folders under `current`.
-pub fn collect_reclaimable_in_subtree(tree: &ScanTree, current: &Path) -> Vec<(PathBuf, String, u64, bool)> {
-    let start = if tree.nodes.contains_key(current) {
-        current.to_path_buf()
-    } else {
-        tree.root.clone()
-    };
-
-    let mut stack = vec![start];
+/// Collect verifiable Rust `target/` and dev build artifact folders under `current`
+/// in O(k) using `tree.reclaimable_nodes` (no full-tree DFS!).
+pub fn collect_reclaimable_in_subtree(
+    tree: &ScanTree,
+    current: &Path,
+) -> Vec<(PathBuf, String, u64, bool)> {
+    let start_id = tree.find_path(current).unwrap_or(0);
     let mut found = Vec::new();
-    while let Some(dir) = stack.pop() {
-        let Some(node) = tree.nodes.get(&dir) else {
+    for &nid in &tree.reclaimable_nodes {
+        let Some(node) = tree.node(nid) else {
             continue;
         };
         if node.total_bytes == 0 {
             continue;
         }
-        if node.is_rust_target || node.is_dev_artifact {
-            let parent_name = dir
-                .parent()
-                .map(display_name)
-                .filter(|s| !s.is_empty())
-                .unwrap_or_else(|| node.name.clone());
-            let label = format!("{parent_name} · {}", node.name);
-            found.push((dir, label, node.total_bytes, node.is_rust_target));
-            // Don't descend inside a reclaimable artifact directory.
+        if !tree.is_descendant_of(nid, start_id) {
             continue;
         }
-        for child in &node.child_dirs {
-            stack.push(child.clone());
+        // Match previous behavior: don't report nested artifacts inside a reclaimable ancestor.
+        if nid != start_id && tree.has_reclaimable_ancestor(nid, start_id) {
+            continue;
         }
+        let dir = tree.node_path(nid);
+        let parent_name = dir
+            .parent()
+            .map(display_name)
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| node.name.clone());
+        let label = format!("{parent_name} · {}", node.name);
+        found.push((dir, label, node.total_bytes, node.is_rust_target));
     }
-    found.sort_by(|a, b| b.2.cmp(&a.2));
+    found.sort_by_key(|a| std::cmp::Reverse(a.2));
     found
 }
 
-fn collect_sorted_children(tree: &ScanTree, dir: &Path) -> Vec<RawChild> {
-    let Some(node) = tree.nodes.get(dir) else {
+fn collect_sorted_children(tree: &ScanTree, dir_id: NodeId) -> Vec<RawChild> {
+    let Some(node) = tree.node(dir_id) else {
         return Vec::new();
     };
-    let mut list = Vec::new();
-    for child_path in &node.child_dirs {
-        if let Some(child_node) = tree.nodes.get(child_path)
+    let dir_path = tree.node_path(dir_id);
+    let mut list = Vec::with_capacity(node.child_dirs.len() + node.direct_files.len() + 1);
+    for &cid in &node.child_dirs {
+        if let Some(child_node) = tree.node(cid)
             && child_node.total_bytes > 0
         {
             list.push(RawChild {
                 name: child_node.name.clone(),
-                path: Some(child_path.clone()),
+                path: Some(dir_path.join(&child_node.name)),
+                node_id: Some(cid),
                 size_bytes: child_node.total_bytes,
                 is_dir: true,
                 is_rust_target: child_node.is_rust_target,
@@ -403,7 +397,8 @@ fn collect_sorted_children(tree: &ScanTree, dir: &Path) -> Vec<RawChild> {
         if file.size_bytes > 0 {
             list.push(RawChild {
                 name: file.name.clone(),
-                path: Some(file.path.clone()),
+                path: Some(dir_path.join(&file.name)),
+                node_id: None,
                 size_bytes: file.size_bytes,
                 is_dir: false,
                 is_rust_target: false,
@@ -416,6 +411,7 @@ fn collect_sorted_children(tree: &ScanTree, dir: &Path) -> Vec<RawChild> {
         list.push(RawChild {
             name: "散落小文件".to_string(),
             path: None,
+            node_id: None,
             size_bytes: node.small_files_bytes,
             is_dir: false,
             is_rust_target: false,
@@ -423,7 +419,11 @@ fn collect_sorted_children(tree: &ScanTree, dir: &Path) -> Vec<RawChild> {
             is_aggregate: true,
         });
     }
-    list.sort_by(|a, b| b.size_bytes.cmp(&a.size_bytes).then_with(|| a.name.cmp(&b.name)));
+    list.sort_by(|a, b| {
+        b.size_bytes
+            .cmp(&a.size_bytes)
+            .then_with(|| a.name.cmp(&b.name))
+    });
     list
 }
 
@@ -455,6 +455,7 @@ fn group_ring_items(
             primary.push(RawChild {
                 name: format!("其余 {count} 项"),
                 path: None,
+                node_id: None,
                 size_bytes: sum,
                 is_dir: false,
                 is_rust_target: false,

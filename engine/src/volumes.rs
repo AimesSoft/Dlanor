@@ -1,5 +1,5 @@
 use crate::format::format_bytes;
-use dlanor_protocol::dlanor::Volume;
+use dlanor_protocol::dlanor::{Shortcut, Volume};
 use serde::Serialize;
 use std::collections::HashSet;
 use std::path::Path;
@@ -48,6 +48,80 @@ pub struct LandingPayload {
     pub dev_summary: LandingDevSummary,
 }
 
+/// Discover quick-access user directories (Home, Downloads, Projects/Documents)
+/// across macOS, Windows, and localized Linux desktops.
+pub fn list_shortcuts(dev_root: &Path) -> Vec<Shortcut> {
+    let mut shortcuts = Vec::new();
+    let mut seen_paths = HashSet::new();
+    if let Some(home) = default_home_dir() {
+        let mut push_shortcut = |id: &str, name: &str, p: &Path, display: String, icon_kind: &str| {
+            if p.exists() && p.is_dir() {
+                let s = p.to_string_lossy().to_string();
+                if seen_paths.insert(s.clone()) {
+                    shortcuts.push(Shortcut {
+                        id: id.to_string(),
+                        name: name.to_string(),
+                        path: s,
+                        display_path: display,
+                        icon_kind: icon_kind.to_string(),
+                    });
+                }
+            }
+        };
+
+        push_shortcut("home", "主目录", &home, "~".to_string(), "home");
+
+        for dl in ["Downloads", "下载"] {
+            let p = home.join(dl);
+            if p.exists() && p.is_dir() {
+                push_shortcut("downloads", "下载", &p, format!("~/{dl}"), "downloads");
+                break;
+            }
+        }
+
+        let mut code_pushed = false;
+        for candidate in ["RustProject", "Projects", "Code", "src", "workspace", "Developer"] {
+            let p = home.join(candidate);
+            if p.exists() && p.is_dir() {
+                push_shortcut(
+                    "code",
+                    "开发仓库",
+                    &p,
+                    format!("~/{candidate}"),
+                    "code",
+                );
+                code_pushed = true;
+                break;
+            }
+        }
+        if !code_pushed && dev_root.exists() && dev_root.is_dir() && dev_root != home {
+            let display = dev_root
+                .strip_prefix(&home)
+                .map(|rel| format!("~/{}", rel.display()))
+                .unwrap_or_else(|_| dev_root.to_string_lossy().to_string());
+            push_shortcut("code", "工作目录", dev_root, display, "code");
+        }
+
+        for doc in ["Documents", "文档"] {
+            let doc_dir = home.join(doc);
+            if doc_dir.exists() && doc_dir.is_dir() {
+                let doc_str = doc_dir.to_string_lossy().to_string();
+                if shortcuts.len() < 4 && seen_paths.insert(doc_str.clone()) {
+                    shortcuts.push(Shortcut {
+                        id: "documents".to_string(),
+                        name: "文档".to_string(),
+                        path: doc_str,
+                        display_path: format!("~/{doc}"),
+                        icon_kind: "folder".to_string(),
+                    });
+                }
+                break;
+            }
+        }
+    }
+    shortcuts
+}
+
 /// Build JSON payload for the Orbital Gauge landing page using real system volumes
 /// and existing user directories (never fabricating unscanned artifact sizes).
 pub fn build_landing_json(
@@ -80,71 +154,16 @@ pub fn build_landing_json(
         })
         .collect();
 
-    let mut shortcuts = Vec::new();
-    let mut seen_paths = HashSet::new();
-    if let Some(home) = default_home_dir() {
-        let mut push_shortcut = |id: &str, name: &str, p: &Path, display: String, icon_kind: &str| {
-            if p.exists() && p.is_dir() {
-                let s = p.to_string_lossy().to_string();
-                if seen_paths.insert(s.clone()) {
-                    shortcuts.push(LandingShortcut {
-                        id: id.to_string(),
-                        name: name.to_string(),
-                        path: s,
-                        display_path: display,
-                        icon_kind: icon_kind.to_string(),
-                    });
-                }
-            }
-        };
-
-        push_shortcut("home", "主目录", &home, "~".to_string(), "home");
-        push_shortcut(
-            "downloads",
-            "下载",
-            &home.join("Downloads"),
-            "~/Downloads".to_string(),
-            "downloads",
-        );
-
-        let mut code_pushed = false;
-        for candidate in ["RustProject", "Projects", "Code", "workspace", "Developer"] {
-            let p = home.join(candidate);
-            if p.exists() && p.is_dir() {
-                push_shortcut(
-                    "code",
-                    "开发仓库",
-                    &p,
-                    format!("~/{candidate}"),
-                    "code",
-                );
-                code_pushed = true;
-                break;
-            }
-        }
-        if !code_pushed && dev_root.exists() && dev_root.is_dir() && dev_root != home {
-            let display = dev_root
-                .strip_prefix(&home)
-                .map(|rel| format!("~/{}", rel.display()))
-                .unwrap_or_else(|_| dev_root.to_string_lossy().to_string());
-            push_shortcut("code", "工作目录", dev_root, display, "code");
-        }
-        let doc_dir = home.join("Documents");
-        let need_docs = doc_dir.exists() && doc_dir.is_dir();
-        if need_docs {
-            let doc_str = doc_dir.to_string_lossy().to_string();
-            drop(push_shortcut);
-            if shortcuts.len() < 3 && seen_paths.insert(doc_str.clone()) {
-                shortcuts.push(LandingShortcut {
-                    id: "documents".to_string(),
-                    name: "文档".to_string(),
-                    path: doc_str,
-                    display_path: "~/Documents".to_string(),
-                    icon_kind: "folder".to_string(),
-                });
-            }
-        }
-    }
+    let shortcuts: Vec<LandingShortcut> = list_shortcuts(dev_root)
+        .into_iter()
+        .map(|s| LandingShortcut {
+            id: s.id,
+            name: s.name,
+            path: s.path,
+            display_path: s.display_path,
+            icon_kind: s.icon_kind,
+        })
+        .collect();
 
     let payload = LandingPayload {
         volumes: landing_vols,

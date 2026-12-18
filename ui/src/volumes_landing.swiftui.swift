@@ -61,6 +61,8 @@ struct OrbitalLandingNativeView: View {
 
     @State private var selectedVolumeId: String = ""
     @State private var dropTargeted: Bool = false
+    @State private var hoveredShortcutId: String? = nil
+    @State private var devRowHovered: Bool = false
 
     private var stageBackground: Color {
         theme.dark ? Color(red: 0.082, green: 0.086, blue: 0.098) : Color(red: 0.965, green: 0.961, blue: 0.949)
@@ -92,8 +94,13 @@ struct OrbitalLandingNativeView: View {
 
         GeometryReader { geo in
             let isCompact = geo.size.width < 700
+            let outerPad: CGFloat = isCompact ? 14 : 18
+            let cardGap: CGFloat = isCompact ? 12 : 16
+            let innerWidth = max(320, geo.size.width - outerPad * 2)
+            let shortcutWidth = max(300, min(460, (innerWidth - cardGap) * 0.40))
+
             ScrollView {
-                VStack(spacing: isCompact ? 14 : 18) {
+                VStack(spacing: cardGap) {
                     if let vol = activeVolume {
                         heroVolumeCard(
                             vol: vol,
@@ -106,23 +113,23 @@ struct OrbitalLandingNativeView: View {
                     }
 
                     if isCompact {
-                        VStack(spacing: 14) {
+                        VStack(spacing: cardGap) {
                             shortcutsCard(shortcuts: payload.shortcuts)
                             dropAndDevCard(devSummary: payload.devSummary, compact: true)
                         }
                     } else {
-                        HStack(alignment: .top, spacing: 18) {
+                        HStack(alignment: .top, spacing: cardGap) {
                             shortcutsCard(shortcuts: payload.shortcuts)
-                                .frame(width: min(360, max(280, (min(960, geo.size.width - 48) - 18) * 0.41)))
+                                .frame(width: shortcutWidth)
+                                .frame(maxHeight: .infinity, alignment: .topLeading)
                             dropAndDevCard(devSummary: payload.devSummary, compact: false)
-                                .frame(maxWidth: .infinity)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         }
+                        .frame(maxHeight: .infinity, alignment: .top)
                     }
                 }
-                .padding(.horizontal, isCompact ? 16 : 28)
-                .padding(.vertical, isCompact ? 16 : 26)
-                .frame(maxWidth: 1016)
-                .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .center)
+                .padding(outerPad)
+                .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .topLeading)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(stageBackground)
@@ -442,33 +449,27 @@ struct OrbitalLandingNativeView: View {
 
     @ViewBuilder
     private func shortcutsCard(shortcuts: [LandingShortcutModel]) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 8) {
             Text(verbatim: props.shortcutsTitle)
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(theme.textPrimary)
+                .padding(.bottom, 2)
 
-            VStack(spacing: 10) {
-                ForEach(shortcuts) { item in
+            VStack(spacing: 0) {
+                ForEach(Array(shortcuts.enumerated()), id: \.element.id) { index, item in
+                    let isHovered = hoveredShortcutId == item.id
                     Button {
                         actions.setScanTargetPath(item.path)
                     } label: {
                         HStack(spacing: 12) {
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(cardBackground)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .stroke(theme.border, lineWidth: 1)
-                                )
-                                .frame(width: 34, height: 34)
-                                .overlay {
-                                    Image(systemName: shortcutIconName(item.iconKind))
-                                        .font(.system(size: 14, weight: .medium))
-                                        .foregroundStyle(theme.textSecondary)
-                                }
+                            Image(systemName: shortcutIconName(item.iconKind))
+                                .font(.system(size: 15, weight: .regular))
+                                .foregroundStyle(theme.textSecondary)
+                                .frame(width: 22, alignment: .center)
 
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: item.name)
-                                    .font(.system(size: 13, weight: .semibold))
+                                    .font(.system(size: 13, weight: .medium))
                                     .foregroundStyle(theme.textPrimary)
                                     .lineLimit(1)
                                 Text(verbatim: item.displayPath)
@@ -478,29 +479,36 @@ struct OrbitalLandingNativeView: View {
                                     .truncationMode(.middle)
                             }
 
-                            Spacer(minLength: 4)
+                            Spacer(minLength: 6)
 
                             Image(systemName: "chevron.right")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(theme.textSecondary)
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(theme.textSecondary.opacity(0.75))
                         }
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, 8)
                         .padding(.vertical, 10)
+                        .contentShape(Rectangle())
                         .background(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(subtleRowBackground)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .stroke(theme.border, lineWidth: 1)
-                                )
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(isHovered ? theme.textPrimary.opacity(theme.dark ? 0.07 : 0.045) : Color.clear)
                         )
                     }
                     .buttonStyle(.plain)
+                    .onHover { hovering in
+                        hoveredShortcutId = hovering ? item.id : (hoveredShortcutId == item.id ? nil : hoveredShortcutId)
+                    }
+
+                    if index + 1 < shortcuts.count {
+                        Divider()
+                            .overlay(theme.border.opacity(0.65))
+                            .padding(.leading, 42)
+                    }
                 }
             }
+            Spacer(minLength: 0)
         }
         .padding(18)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(cardSurface(radius: 18))
     }
 
@@ -510,8 +518,6 @@ struct OrbitalLandingNativeView: View {
             ? crimsonColor.opacity(theme.dark ? 0.14 : 0.07)
             : subtleRowBackground
         let dropStroke = dropTargeted ? crimsonColor : theme.border
-        let devRowBg = crimsonColor.opacity(theme.dark ? 0.14 : 0.06)
-        let devRowStroke = crimsonColor.opacity(theme.dark ? 0.36 : 0.22)
 
         VStack(alignment: .leading, spacing: 12) {
             Text(verbatim: props.dropPanelTitle)
@@ -539,7 +545,7 @@ struct OrbitalLandingNativeView: View {
                         .foregroundStyle(dropTargeted ? crimsonColor : theme.textPrimary)
                 }
                 .frame(maxWidth: .infinity)
-                .frame(height: compact ? 82 : 128)
+                .frame(minHeight: compact ? 82 : 128, maxHeight: compact ? 82 : .infinity)
                 .background(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .fill(dropBg)
@@ -554,22 +560,21 @@ struct OrbitalLandingNativeView: View {
                 handleFolderDrop(providers: providers)
             }
 
+            Divider()
+                .overlay(theme.border.opacity(0.65))
+
             Button {
                 actions.quickDevClean()
             } label: {
                 HStack(spacing: 12) {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(crimsonColor)
-                        .frame(width: 36, height: 36)
-                        .overlay {
-                            Image(systemName: "bolt.fill")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(.white)
-                        }
+                    Image(systemName: "bolt.fill")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(crimsonColor)
+                        .frame(width: 22, alignment: .center)
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: props.devCleanTitle)
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(theme.textPrimary)
                         Text(verbatim: props.devCleanSub)
                             .font(.system(size: 11).monospaced())
@@ -583,33 +588,27 @@ struct OrbitalLandingNativeView: View {
                     Text(verbatim: devSummary.scanned ? devSummary.totalLabel : props.devCleanUnscanned)
                         .font(.system(size: 12, weight: .semibold).monospacedDigit())
                         .foregroundStyle(crimsonColor)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(
-                            Capsule()
-                                .fill(theme.dark ? Color(red: 0.14, green: 0.09, blue: 0.10) : Color.white)
-                                .overlay(Capsule().stroke(devRowStroke, lineWidth: 1))
-                        )
 
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(crimsonColor)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(crimsonColor.opacity(0.8))
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 8)
+                .contentShape(Rectangle())
                 .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(devRowBg)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .stroke(devRowStroke, lineWidth: 1)
-                        )
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(devRowHovered ? crimsonColor.opacity(theme.dark ? 0.12 : 0.06) : Color.clear)
                 )
             }
             .buttonStyle(.plain)
+            .onHover { hovering in
+                devRowHovered = hovering
+            }
+            Spacer(minLength: 0)
         }
         .padding(18)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(cardSurface(radius: 18))
     }
 

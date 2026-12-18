@@ -1,4 +1,4 @@
-# Builds the installable packages on every platform (macOS, Windows, Linux, Android).
+# Builds the installable packages on every platform (macOS, Windows, Linux GTK 4, Linux Qt 6, Android).
 # A tag like v0.1.0 publishes them as a GitHub release; running the workflow by hand
 # only builds them as artifacts of the run.
 
@@ -27,8 +27,10 @@ jobs:
           - { name: macOS Intel, os: macos-26-intel, target: macos, key: macos-x64 }
           - { name: Windows, os: windows-latest, target: windows, key: windows-x64 }
           - { name: Windows ARM, os: windows-11-arm, target: windows, key: windows-arm64 }
-          - { name: Linux, os: ubuntu-24.04, target: linux, key: linux-x64 }
-          - { name: Linux ARM, os: ubuntu-24.04-arm, target: linux, key: linux-arm64 }
+          - { name: Linux GTK, os: ubuntu-24.04, target: linux, key: linux-gtk-x64 }
+          - { name: Linux GTK ARM, os: ubuntu-24.04-arm, target: linux, key: linux-gtk-arm64 }
+          - { name: Linux Qt, os: ubuntu-24.04, target: linux_qt, key: linux-qt-x64 }
+          - { name: Linux Qt ARM, os: ubuntu-24.04-arm, target: linux_qt, key: linux-qt-arm64 }
           - { name: Android, os: ubuntu-24.04, target: android, key: android }
     steps:
       - uses: actions/checkout@v4
@@ -61,7 +63,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libdbus-1-dev pkg-config
           if [ "${{ matrix.target }}" = linux ]; then
-            sudo apt-get install -y libgtk-4-dev libadwaita-1-dev
+            sudo apt-get install -y libgtk-4-dev libadwaita-1-dev libsoup-3.0-dev
+          elif [ "${{ matrix.target }}" = linux_qt ]; then
+            sudo apt-get install -y \
+              cmake ninja-build g++ \
+              qt6-base-dev qt6-declarative-dev qt6-svg-dev qt6-wayland-dev qt6-multimedia-dev \
+              qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
+              qml6-module-qtquick-templates qml6-module-qtquick-window
           fi
 
       - name: Java

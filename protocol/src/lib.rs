@@ -37,6 +37,39 @@ pub mod dlanor {
         Days90,
     }
 
+    /// Visual geometry style of the taskbar / menu bar disk ring.
+    #[value]
+    pub enum TrayRingStyle {
+        #[label(tr! { "zh-Hans" => "细环", "en" => "Minimal" })]
+        Minimal,
+        #[label(tr! { "zh-Hans" => "标准", "en" => "Bold" })]
+        Bold,
+        #[label(tr! { "zh-Hans" => "仪表弧", "en" => "Gauge" })]
+        Gauge,
+    }
+
+    /// Color mode of the taskbar / menu bar disk ring.
+    #[value]
+    pub enum TrayColorMode {
+        #[label(tr! { "zh-Hans" => "自适应", "en" => "Adaptive" })]
+        Adaptive,
+        #[label(tr! { "zh-Hans" => "语义色", "en" => "Semantic" })]
+        Semantic,
+        #[label(tr! { "zh-Hans" => "绯红", "en" => "Crimson" })]
+        Accent,
+    }
+
+    /// Optional compact text beside the status icon.
+    #[value]
+    pub enum TrayTitleMode {
+        #[label(tr! { "zh-Hans" => "仅圆环", "en" => "Icon Only" })]
+        IconOnly,
+        #[label(tr! { "zh-Hans" => "剩余空间", "en" => "Free Space" })]
+        FreeSpace,
+        #[label(tr! { "zh-Hans" => "已用占比", "en" => "Used %" })]
+        UsedPercent,
+    }
+
     /// Visual tone for a treemap tile and matching directory row.
     #[value]
     pub enum TileTone {
@@ -74,6 +107,19 @@ pub mod dlanor {
         pub used_ratio: f64,
         #[content]
         pub summary: String,
+    }
+
+    /// A quick-access user directory shown on the landing page.
+    #[value]
+    pub struct Shortcut {
+        pub id: String,
+        #[content]
+        pub name: String,
+        #[content]
+        pub path: String,
+        #[content]
+        pub display_path: String,
+        pub icon_kind: String,
     }
 
     /// One breadcrumb segment in the active directory path.
@@ -177,6 +223,8 @@ pub mod dlanor {
     #[state]
     pub struct State {
         pub volumes: Vec<Volume>,
+        pub has_multiple_volumes: bool,
+        pub shortcuts: Vec<Shortcut>,
         pub needs_all_files_permission: bool,
 
         pub has_scan: bool,
@@ -248,6 +296,33 @@ pub mod dlanor {
         pub notice_seq: i64,
         #[content]
         pub error_message: String,
+
+        pub tray_enabled: bool,
+        pub tray_volume_id: String,
+        pub tray_ring_style: TrayRingStyle,
+        pub tray_color_mode: TrayColorMode,
+        pub tray_warn_threshold: i64,
+        pub tray_title_mode: TrayTitleMode,
+        pub tray_icon_source: MediaSource,
+        pub tray_preview_source: MediaSource,
+        pub tray_icon_template: bool,
+        #[content]
+        pub tray_title: String,
+        #[content]
+        pub tray_volume_name: String,
+        #[content]
+        pub tray_volume_path: String,
+        #[content]
+        pub tray_free_label: String,
+        #[content]
+        pub tray_used_label: String,
+        #[content]
+        pub tray_total_label: String,
+        #[content]
+        pub tray_percent_label: String,
+        pub tray_used_ratio: f64,
+        pub tray_is_warning: bool,
+        pub settings_focus_seq: i64,
     }
 
     #[commands]
@@ -335,5 +410,26 @@ pub mod dlanor {
 
         #[idempotent]
         fn dismiss_error(&mut self) -> Result<(), CommandError>;
+
+        #[idempotent]
+        fn set_tray_enabled(&mut self, enabled: bool) -> Result<(), CommandError>;
+
+        #[idempotent]
+        fn set_tray_volume(&mut self, volume_id: String) -> Result<(), CommandError>;
+
+        #[idempotent]
+        fn set_tray_ring_style(&mut self, style: TrayRingStyle) -> Result<(), CommandError>;
+
+        #[idempotent]
+        fn set_tray_color_mode(&mut self, mode: TrayColorMode) -> Result<(), CommandError>;
+
+        #[idempotent]
+        fn set_tray_warn_threshold(&mut self, threshold: i64) -> Result<(), CommandError>;
+
+        #[idempotent]
+        fn set_tray_title_mode(&mut self, mode: TrayTitleMode) -> Result<(), CommandError>;
+
+        #[idempotent]
+        fn open_settings(&mut self) -> Result<(), CommandError>;
     }
 }

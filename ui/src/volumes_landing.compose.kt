@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -31,7 +32,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -120,7 +120,6 @@ fun NativeContent(props: Props, actions: Actions, theme: Theme) {
     val data = remember(props.landingJson) { parseLandingData(props.landingJson) }
     val bgColor = if (theme.dark) Color(0xFF151619) else Color(0xFFF6F5F1)
     val cardColor = if (theme.dark) Color(0xFF1D1F24) else Color.White
-    val rowColor = if (theme.dark) Color(0xFF25272D) else Color(0xFFF7F6F2)
     val steel = if (theme.dark) Color(0xFF597D99) else Color(0xFF4F6F88)
     val crimson = Color(0xFFD1384B)
     val primaryBlue = Color(0xFF1975F2)
@@ -236,89 +235,78 @@ fun NativeContent(props: Props, actions: Actions, theme: Theme) {
                 border = BorderStroke(1.dp, theme.border),
             ) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                 ) {
                     Text(
                         text = props.shortcutsTitle,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = theme.textPrimary,
+                        modifier = Modifier.padding(bottom = 6.dp),
                     )
-                    for (item in data.shortcuts) {
-                        Surface(
+                    data.shortcuts.forEachIndexed { index, item ->
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { actions.setScanTargetPath(item.path) },
-                            shape = RoundedCornerShape(12.dp),
-                            color = rowColor,
-                            border = BorderStroke(1.dp, theme.border),
+                                .clickable { actions.setScanTargetPath(item.path) }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Folder,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                    tint = theme.textSecondary,
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(item.name, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = theme.textPrimary)
-                                    Text(item.displayPath, fontSize = 11.sp, color = theme.textSecondary, maxLines = 1)
-                                }
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                    tint = theme.textSecondary,
-                                )
+                            Icon(
+                                imageVector = Icons.Filled.Folder,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = theme.textSecondary,
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(item.name, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = theme.textPrimary)
+                                Text(item.displayPath, fontSize = 11.sp, color = theme.textSecondary, maxLines = 1)
                             }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = theme.textSecondary,
+                            )
+                        }
+                        if (index + 1 < data.shortcuts.size) {
+                            HorizontalDivider(color = theme.border.copy(alpha = 0.65f))
                         }
                     }
                 }
             }
         }
 
-        Surface(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { actions.quickDevClean() },
-            shape = RoundedCornerShape(16.dp),
-            color = crimson.copy(alpha = if (theme.dark) 0.16f else 0.08f),
-            border = BorderStroke(1.dp, crimson.copy(alpha = 0.3f)),
+                .clickable { actions.quickDevClean() }
+                .padding(horizontal = 8.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(
-                modifier = Modifier.padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(crimson),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Build,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = Color.White,
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(props.devCleanTitle, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = theme.textPrimary)
-                    Text(props.devCleanSub, fontSize = 11.sp, color = theme.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Text(
-                    text = if (data.devScanned) data.devTotalLabel else props.devCleanUnscanned,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = crimson,
-                )
+            Icon(
+                imageVector = Icons.Filled.Build,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = crimson,
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(props.devCleanTitle, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = theme.textPrimary)
+                Text(props.devCleanSub, fontSize = 11.sp, color = theme.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            Text(
+                text = if (data.devScanned) data.devTotalLabel else props.devCleanUnscanned,
+                style = MaterialTheme.typography.labelMedium,
+                color = crimson,
+            )
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = crimson,
+            )
         }
     }
 }

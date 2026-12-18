@@ -136,18 +136,31 @@ fn clear_file_readonly(path: &Path) {
 
 #[cfg(windows)]
 fn clear_readonly_on_windows(dir: &Path) {
-    for entry in jwalk::WalkDir::new(dir)
-        .skip_hidden(false)
-        .follow_links(false)
-        .into_iter()
-        .flatten()
-    {
-        let p = entry.path();
-        if let Ok(meta) = fs::symlink_metadata(&p) {
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(cur) = stack.pop() {
+        if let Ok(meta) = fs::symlink_metadata(&cur) {
             let mut perms = meta.permissions();
             if perms.readonly() {
                 perms.set_readonly(false);
-                let _ = fs::set_permissions(&p, perms);
+                let _ = fs::set_permissions(&cur, perms);
+            }
+            if meta.file_type().is_symlink() {
+                continue;
+            }
+        }
+        if let Ok(entries) = fs::read_dir(&cur) {
+            for entry in entries.flatten() {
+                let p = entry.path();
+                if let Ok(meta) = fs::symlink_metadata(&p) {
+                    let mut perms = meta.permissions();
+                    if perms.readonly() {
+                        perms.set_readonly(false);
+                        let _ = fs::set_permissions(&p, perms);
+                    }
+                    if meta.file_type().is_dir() && !meta.file_type().is_symlink() {
+                        stack.push(p);
+                    }
+                }
             }
         }
     }

@@ -8,11 +8,8 @@ publish.workspace = true
 [dependencies]
 bern = { workspace = true }
 dlanor-protocol = { workspace = true }
-jwalk = { workspace = true }
 rayon = { workspace = true }
-filesize = { workspace = true }
 sysinfo = { workspace = true }
-kondo-lib = { workspace = true }
 remove_dir_all = { workspace = true }
 toml = { workspace = true }
 serde = { workspace = true }
@@ -20,3 +17,6 @@ serde_json = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

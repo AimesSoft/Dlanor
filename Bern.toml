@@ -6,6 +6,22 @@ bundle_id = "com.mcdfsteve.dlanor"
 version = "0.1.0"
 name = { "zh-Hans" = "Dlanor", "en" = "Dlanor" }
 
+[app.icon]
+default = "assets/icon/dlanor.png"
+macos = "assets/icon/Dlanor.icon"
+windows = "assets/icon/dlanor.ico"
+linux = "assets/icon/hicolor"
+android = "assets/icon/android/res"
+titlebar = "assets/tray.svg"
+
+[app.icon.dark]
+default = "assets/icon/dlanor-dark.png"
+windows = "assets/icon/dlanor-dark.ico"
+linux = "assets/icon/hicolor-dark"
+
+[resources]
+paths = ["assets/mark.png", "assets/tray.svg"]
+
 [languages]
 supported = ["zh-Hans", "en"]
 default = "zh-Hans"
@@ -43,6 +59,12 @@ channels = ["ipc"]
 
 [targets.linux]
 platform = "linux"
+ui = "gtk"
+channels = ["ipc"]
+
+[targets.linux_qt]
+platform = "linux"
+ui = "qt"
 channels = ["ipc"]
 
 [targets.android]

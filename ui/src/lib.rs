@@ -181,20 +181,68 @@ pub fn app(
                 min_width: 520,
                 min_height: 480
             ) {
-                root_shell(app: app)
+                root_shell(app: app, windows: windows)
+            }
+            Window(
+                id: settings,
+                title: tr! { "zh-Hans" => "设置", "en" => "Settings" },
+                role: settings,
+                initial: closed,
+                width: 480,
+                height: 520,
+                min_width: 420,
+                min_height: 440
+            ) {
+                settings_view(app: app)
+            }
+            Window(
+                id: tray_panel,
+                title: tr! { "zh-Hans" => "磁盘空间", "en" => "Disk Space" },
+                initial: closed,
+                width: 328,
+                height: 296,
+                chrome: borderless,
+                always_on_top: true,
+                skip_taskbar: true,
+                hide_on_deactivate: true
+            ) {
+                tray_panel_view(app: app, windows: windows)
+            }
+            StatusItem(
+                source: app.tray_icon_source,
+                template: app.tray_icon_template,
+                title: app.tray_title,
+                panel: tray_panel,
+                image: "assets/tray.svg",
+                label: tr! { "zh-Hans" => "Dlanor 磁盘空间", "en" => "Dlanor Disk Space" },
+                login_item: true,
+                shown: app.tray_enabled
+            ) {
+                CommandItem(
+                    id: tray_refresh,
+                    label: tr! { "zh-Hans" => "刷新磁盘空间", "en" => "Refresh Disk Space" }
+                ) => app.refresh_volumes()
+                CommandItem(
+                    id: tray_open_settings,
+                    label: tr! { "zh-Hans" => "圆环设置…", "en" => "Ring Settings…" }
+                ) => windows.settings.open()
             }
         }
     }
 }
 
 #[component]
-pub fn root_shell(app: dlanor::Client, #[session] draft: DlanorDraft) -> impl View {
+pub fn root_shell(
+    app: dlanor::Client,
+    windows: AppWindows,
+    #[session] draft: DlanorDraft,
+) -> impl View {
     ui! {
         Stack(align: top) {
             Stack(enabled: !draft.well_open) {
                 Column(gap: 0) {
                     error_strip(app: app)
-                    app_header(app: app)
+                    app_header(app: app, windows: windows)
                     Divider
                     if !app.has_scan || app.show_volumes {
                         volumes_landing(app: app)
@@ -240,6 +288,10 @@ pub fn root_shell(app: dlanor::Client, #[session] draft: DlanorDraft) -> impl Vi
 
             if app.dev_focus_seq > 0 {
                 Watch(value: app.dev_focus_seq) => draft.side_tab.set(SideTab::Dev)
+            }
+
+            if app.settings_focus_seq > 0 {
+                Watch(value: app.settings_focus_seq) => windows.settings.open()
             }
 
             if app.notice_seq > 0 {
@@ -325,10 +377,20 @@ pub fn error_strip(app: dlanor::Client) -> impl View {
 }
 
 #[component]
-pub fn app_header(app: dlanor::Client, #[session] draft: DlanorDraft) -> impl View {
+pub fn app_header(
+    app: dlanor::Client,
+    windows: AppWindows,
+    #[session] draft: DlanorDraft,
+) -> impl View {
     ui! {
         Row(gap: 10, padding_x: 16, height: 50, align: center) {
             if !app.has_scan || app.show_volumes {
+                Image(
+                    source: "assets/mark.png",
+                    width: 24,
+                    height: 24,
+                    label: tr! { "zh-Hans" => "Dlanor", "en" => "Dlanor" }
+                )
                 Text(content: tr! { "zh-Hans" => "Dlanor", "en" => "Dlanor" }, style: title3)
                 if app.has_scan {
                     Button(
@@ -345,6 +407,12 @@ pub fn app_header(app: dlanor::Client, #[session] draft: DlanorDraft) -> impl Vi
                     label: tr! { "zh-Hans" => "刷新卷", "en" => "Refresh Volumes" },
                     prominence: plain
                 ) => app.refresh_volumes()
+                IconButton(
+                    id: header_open_settings_landing,
+                    icon: "gearshape",
+                    label: tr! { "zh-Hans" => "设置", "en" => "Settings" },
+                    prominence: plain
+                ) => windows.settings.open()
             } else {
                 Button(
                     id: header_volumes_btn,
@@ -409,6 +477,257 @@ pub fn app_header(app: dlanor::Client, #[session] draft: DlanorDraft) -> impl Vi
                     ) => app.scan_path(app.scan_root_path)
                     Text(content: app.current_size_label, style: headline)
                 }
+                IconButton(
+                    id: header_open_settings_workspace,
+                    icon: "gearshape",
+                    label: tr! { "zh-Hans" => "设置", "en" => "Settings" },
+                    prominence: plain
+                ) => windows.settings.open()
+            }
+        }
+    }
+}
+
+#[component]
+pub fn tray_panel_view(app: dlanor::Client, windows: AppWindows) -> impl View {
+    ui! {
+        Column(gap: 0, padding: 14) {
+            Row(gap: 12, padding_y: 4, align: center) {
+                Image(
+                    source: app.tray_preview_source,
+                    label: app.tray_volume_name,
+                    width: 48,
+                    height: 48,
+                    fit: contain
+                )
+                Column(gap: 2, align: leading) {
+                    Row(gap: 6, align: center) {
+                        Text(content: app.tray_volume_name, style: headline, lines: 1)
+                        if app.tray_is_warning {
+                            Badge(
+                                content: tr! { "zh-Hans" => "空间紧张", "en" => "Low Space" },
+                                tone: error
+                            )
+                        }
+                    }
+                    Text(
+                        content: tr! {
+                            "zh-Hans" => "{free} 可用",
+                            "en" => "{free} free";
+                            free: app.tray_free_label
+                        },
+                        style: title3
+                    )
+                    Text(
+                        content: tr! {
+                            "zh-Hans" => "{used} / {total} · {pct}",
+                            "en" => "{used} / {total} · {pct}";
+                            used: app.tray_used_label,
+                            total: app.tray_total_label,
+                            pct: app.tray_percent_label
+                        },
+                        style: caption,
+                        emphasis: secondary,
+                        lines: 1
+                    )
+                }
+                Spacer
+                IconButton(
+                    id: tray_panel_refresh,
+                    icon: "arrow.clockwise",
+                    label: tr! { "zh-Hans" => "刷新", "en" => "Refresh" },
+                    prominence: plain
+                ) => app.refresh_volumes()
+            }
+
+            Divider
+
+            ScrollView {
+                Column(gap: 6, padding_y: 8) {
+                    ForEach(items: app.volumes, key: id) |vol| {
+                        Row(gap: 8, padding_x: 4, padding_y: 4, align: center) {
+                            Button(id: tray_pick_vol, label: vol.name) {
+                                Column(gap: 4, align: leading) {
+                                    Row(gap: 6, align: center) {
+                                        if vol.id == app.tray_volume_id {
+                                            Label(title: vol.name, icon: "checkmark.circle.fill")
+                                        } else {
+                                            Label(title: vol.name, icon: "server.rack")
+                                        }
+                                        Spacer
+                                    }
+                                    Progress(value: vol.used_ratio)
+                                    Text(
+                                        content: vol.summary,
+                                        style: caption,
+                                        emphasis: secondary,
+                                        lines: 1
+                                    )
+                                }
+                            } => app.set_tray_volume(vol.id)
+                        }
+                    }
+                }
+            }
+
+            Spacer
+            Divider
+
+            Row(gap: 8, padding_y: 8, align: center) {
+                Button(
+                    id: tray_panel_open_main,
+                    label: tr! { "zh-Hans" => "打开 Dlanor", "en" => "Open Dlanor" },
+                    prominence: prominent
+                ) => windows.main.open()
+                Button(
+                    id: tray_panel_dev_clean,
+                    label: tr! { "zh-Hans" => "清理缓存", "en" => "Dev Clean" }
+                ) => app.quick_open_dev_clean()
+                Spacer
+                IconButton(
+                    id: tray_panel_settings,
+                    icon: "gearshape",
+                    label: tr! { "zh-Hans" => "设置", "en" => "Settings" },
+                    prominence: plain
+                ) => windows.settings.open()
+            }
+
+            if app.dev_focus_seq > 0 {
+                Watch(value: app.dev_focus_seq) => windows.main.open()
+            }
+        }
+    }
+}
+
+#[component]
+pub fn settings_view(app: dlanor::Client) -> impl View {
+    ui! {
+        Column(gap: 0) {
+            Row(gap: 14, padding_x: 20, padding_y: 16, align: center) {
+                Image(
+                    source: app.tray_preview_source,
+                    label: app.tray_volume_name,
+                    width: 48,
+                    height: 48,
+                    fit: contain
+                )
+                Column(gap: 2, align: leading) {
+                    Text(content: app.tray_volume_name, style: headline, lines: 1)
+                    Text(
+                        content: tr! {
+                            "zh-Hans" => "已用 {pct} · 可用 {free}",
+                            "en" => "{pct} used · {free} free";
+                            pct: app.tray_percent_label,
+                            free: app.tray_free_label
+                        },
+                        style: callout,
+                        emphasis: secondary
+                    )
+                }
+                Spacer
+                Row(gap: 5, padding_x: 10, padding_y: 6, align: center) {
+                    Image(
+                        source: app.tray_icon_source,
+                        label: app.tray_volume_name,
+                        width: 18,
+                        height: 18,
+                        fit: contain
+                    )
+                    if app.tray_title != "" {
+                        Text(content: app.tray_title, style: callout)
+                    }
+                }
+            }
+
+            Divider
+
+            ScrollView {
+                Form {
+                    Section(title: tr! { "zh-Hans" => "任务栏", "en" => "Status Bar" }) {
+                        Switch(
+                            id: settings_tray_enabled,
+                            label: tr! { "zh-Hans" => "显示磁盘圆环", "en" => "Show Disk Ring" },
+                            checked: app.tray_enabled
+                        ) => app.set_tray_enabled(app.tray_enabled)
+
+                        Switch(
+                            id: settings_login_item,
+                            label: tr! { "zh-Hans" => "登录时自动启动", "en" => "Open at Login" },
+                            login_item: true
+                        )
+
+                        Picker(
+                            id: settings_tray_volume,
+                            label: tr! { "zh-Hans" => "监控磁盘", "en" => "Volume" },
+                            selected: app.tray_volume_id,
+                            items: app.volumes,
+                            key: id,
+                            item_label: name,
+                            style: menu
+                        ) => app.set_tray_volume(app.tray_volume_id)
+
+                        Picker(
+                            id: settings_tray_title_mode,
+                            label: tr! { "zh-Hans" => "附加文字", "en" => "Label" },
+                            selected: app.tray_title_mode,
+                            style: segmented
+                        ) => app.set_tray_title_mode(app.tray_title_mode)
+                    }
+
+                    Section(title: tr! { "zh-Hans" => "圆环外观", "en" => "Ring Style" }) {
+                        Picker(
+                            id: settings_ring_style,
+                            label: tr! { "zh-Hans" => "样式", "en" => "Shape" },
+                            selected: app.tray_ring_style,
+                            style: segmented
+                        ) => app.set_tray_ring_style(app.tray_ring_style)
+
+                        Picker(
+                            id: settings_color_mode,
+                            label: tr! { "zh-Hans" => "配色", "en" => "Color" },
+                            selected: app.tray_color_mode,
+                            style: segmented
+                        ) => app.set_tray_color_mode(app.tray_color_mode)
+
+                        Row(gap: 6, align: center) {
+                            Text(
+                                content: tr! { "zh-Hans" => "警戒阈值", "en" => "Alert Threshold" },
+                                style: callout
+                            )
+                            Spacer
+                            Switch(
+                                id: warn_75,
+                                label: tr! { "zh-Hans" => "75%", "en" => "75%" },
+                                checked: app.tray_warn_threshold == 75,
+                                style: button
+                            ) => app.set_tray_warn_threshold(75)
+                            Switch(
+                                id: warn_80,
+                                label: tr! { "zh-Hans" => "80%", "en" => "80%" },
+                                checked: app.tray_warn_threshold == 80,
+                                style: button
+                            ) => app.set_tray_warn_threshold(80)
+                            Switch(
+                                id: warn_85,
+                                label: tr! { "zh-Hans" => "85%", "en" => "85%" },
+                                checked: app.tray_warn_threshold == 85,
+                                style: button
+                            ) => app.set_tray_warn_threshold(85)
+                            Switch(
+                                id: warn_90,
+                                label: tr! { "zh-Hans" => "90%", "en" => "90%" },
+                                checked: app.tray_warn_threshold == 90,
+                                style: button
+                            ) => app.set_tray_warn_threshold(90)
+                            Switch(
+                                id: warn_95,
+                                label: tr! { "zh-Hans" => "95%", "en" => "95%" },
+                                checked: app.tray_warn_threshold == 95,
+                                style: button
+                            ) => app.set_tray_warn_threshold(95)
+                        }
+                    }
+                }
             }
         }
     }
@@ -454,46 +773,133 @@ pub fn volumes_landing(app: dlanor::Client, #[session] draft: DlanorDraft) -> im
             ) => app.refresh_volumes()
 
             Fallback {
-                Form {
-                    Section(title: tr! { "zh-Hans" => "磁盘卷", "en" => "Volumes" }) {
-                        ForEach(items: app.volumes, key: id) |vol| {
-                            Button(id: scan_vol_row, label: vol.name, width: fill) {
-                                Column(gap: 6, padding_y: 6, align: leading) {
-                                    Row(gap: 8, align: center) {
-                                        Label(title: vol.name, icon: "server.rack", style: headline)
+                ScrollView {
+                    Column(gap: 18, padding_x: 24, padding_y: 20) {
+                        Section {
+                            Row(gap: 22, padding_x: 8, padding_y: 12, align: center) {
+                                Image(
+                                    source: app.tray_preview_source,
+                                    label: app.tray_volume_name,
+                                    width: 108,
+                                    height: 108,
+                                    fit: contain
+                                )
+                                Column(gap: 8, align: leading) {
+                                    Row(gap: 10, align: center) {
+                                        Text(content: app.tray_volume_name, style: title2, lines: 1)
+                                        Text(content: app.tray_volume_path, style: code, emphasis: secondary, lines: 1)
                                         Spacer
-                                        Text(content: vol.path, style: caption, emphasis: secondary)
+                                        Text(
+                                            content: tr! {
+                                                "zh-Hans" => "已用 {pct}",
+                                                "en" => "{pct} used";
+                                                pct: app.tray_percent_label
+                                            },
+                                            style: callout,
+                                            emphasis: secondary
+                                        )
                                     }
-                                    if vol.total_bytes > 0 {
-                                        Progress(value: vol.used_ratio, label: vol.summary)
-                                    } else {
-                                        Text(content: vol.summary, style: caption, emphasis: secondary)
+                                    Text(
+                                        content: tr! {
+                                            "zh-Hans" => "已用 {used} / {total} · 可用 {free}",
+                                            "en" => "Used {used} / {total} · {free} free";
+                                            used: app.tray_used_label,
+                                            total: app.tray_total_label,
+                                            free: app.tray_free_label
+                                        },
+                                        style: subheadline,
+                                        emphasis: secondary,
+                                        lines: 1
+                                    )
+                                    Progress(value: app.tray_used_ratio)
+                                    Row(gap: 10, padding_y: 4, align: center) {
+                                        Spacer
+                                        Button(
+                                            id: landing_pick_folder,
+                                            label: tr! { "zh-Hans" => "浏览文件夹…", "en" => "Browse…" },
+                                            icon: "folder",
+                                            pick: draft.scan_folder,
+                                            files: "folder"
+                                        ) => app.scan_folder(draft.scan_folder)
+                                        Button(
+                                            id: landing_scan_primary,
+                                            label: tr! {
+                                                "zh-Hans" => "扫描 {name}",
+                                                "en" => "Scan {name}";
+                                                name: app.tray_volume_name
+                                            },
+                                            icon: "magnifyingglass",
+                                            prominence: prominent
+                                        ) => app.scan_path(app.tray_volume_path)
                                     }
                                 }
-                            } => app.scan_path(vol.path)
+                            }
+                            if app.has_multiple_volumes {
+                                ForEach(items: app.volumes, key: id) |vol| {
+                                    Button(id: scan_vol_row, label: vol.name, width: fill) {
+                                        Row(gap: 10, padding_y: 4, align: center) {
+                                            Label(title: vol.name, icon: "server.rack")
+                                            Text(content: vol.path, style: code, emphasis: secondary, lines: 1)
+                                            Spacer
+                                            Text(content: vol.summary, style: caption, emphasis: secondary, lines: 1)
+                                        }
+                                    } => app.scan_path(vol.path)
+                                }
+                            }
                         }
-                    }
-                    Section(title: tr! { "zh-Hans" => "快捷入口", "en" => "Quick Actions" }) {
-                        Row(gap: 10, align: center) {
-                            Button(
-                                id: landing_pick_folder,
-                                label: tr! { "zh-Hans" => "扫描指定文件夹…", "en" => "Scan Folder…" },
-                                icon: "folder",
-                                prominence: prominent,
-                                pick: draft.scan_folder,
-                                files: "folder"
-                            ) => app.scan_folder(draft.scan_folder)
-                            Button(
-                                id: landing_quick_dev,
-                                label: tr! { "zh-Hans" => "构建产物快扫", "en" => "Quick Dev Clean" },
-                                icon: "gearshape",
-                                variant: crimson_action
-                            ) => app.quick_open_dev_clean()
-                            Button(
-                                id: landing_refresh_vols,
-                                label: tr! { "zh-Hans" => "刷新卷", "en" => "Refresh" },
-                                icon: "arrow.clockwise"
-                            ) => app.refresh_volumes()
+
+                        Row(gap: 18, align: top) {
+                            Section(title: tr! { "zh-Hans" => "快捷目录", "en" => "Shortcuts" }) {
+                                ForEach(items: app.shortcuts, key: id) |sc| {
+                                    Button(id: landing_shortcut_row, label: sc.name, width: fill) {
+                                        Row(gap: 10, padding_y: 4, align: center) {
+                                            Column(gap: 2, align: leading) {
+                                                Text(content: sc.name, style: body, lines: 1)
+                                                Text(content: sc.display_path, style: code, emphasis: secondary, lines: 1)
+                                            }
+                                            Spacer
+                                            Text(content: tr! { "zh-Hans" => "扫描 ›", "en" => "Scan ›" }, style: caption, emphasis: secondary)
+                                        }
+                                    } => app.scan_path(sc.path)
+                                }
+                            }
+
+                            Section(title: tr! { "zh-Hans" => "文件夹扫描与构建清理", "en" => "Folder Scan & Dev Clean" }) {
+                                Button(id: landing_quick_dev, label: tr! { "zh-Hans" => "构建产物快扫", "en" => "Quick Dev Clean" }, width: fill) {
+                                    Row(gap: 10, padding_y: 4, align: center) {
+                                        Column(gap: 2, align: leading) {
+                                            Text(content: tr! { "zh-Hans" => "构建产物快扫", "en" => "Quick Dev Clean" }, style: body)
+                                            Text(content: tr! { "zh-Hans" => "target / node_modules / DerivedData", "en" => "target / node_modules / DerivedData" }, style: code, emphasis: secondary, lines: 1)
+                                        }
+                                        Spacer
+                                        Text(content: tr! { "zh-Hans" => "立即扫描 ›", "en" => "Scan Now ›" }, style: callout)
+                                    }
+                                } => app.quick_open_dev_clean()
+                                Button(
+                                    id: landing_pick_folder_alt,
+                                    label: tr! { "zh-Hans" => "选择指定文件夹…", "en" => "Pick Folder…" },
+                                    width: fill,
+                                    pick: draft.scan_folder,
+                                    files: "folder"
+                                ) {
+                                    Row(gap: 10, padding_y: 6, align: center) {
+                                        Text(content: tr! { "zh-Hans" => "选择指定文件夹…", "en" => "Pick Folder…" }, style: body)
+                                        Spacer
+                                        Text(content: tr! { "zh-Hans" => "浏览 ›", "en" => "Browse ›" }, style: caption, emphasis: secondary)
+                                    }
+                                } => app.scan_folder(draft.scan_folder)
+                                Button(
+                                    id: landing_refresh_vols,
+                                    label: tr! { "zh-Hans" => "刷新存储卷", "en" => "Refresh Volumes" },
+                                    width: fill
+                                ) {
+                                    Row(gap: 10, padding_y: 6, align: center) {
+                                        Text(content: tr! { "zh-Hans" => "刷新存储卷", "en" => "Refresh Volumes" }, style: body)
+                                        Spacer
+                                        Text(content: tr! { "zh-Hans" => "刷新 ›", "en" => "Refresh ›" }, style: caption, emphasis: secondary)
+                                    }
+                                } => app.refresh_volumes()
+                            }
                         }
                     }
                 }
