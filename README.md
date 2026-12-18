@@ -97,7 +97,7 @@
 
 ## 下载 / Download
 
-前往 [Releases](https://github.com/MCDFsteve/Dlanor/releases/latest) 下载对应系统的安装包：
+前往 [Releases](https://github.com/AimesSoft/Dlanor/releases/latest) 下载对应系统的安装包：
 
 | 平台 | 架构 / 形式 | 下载文件参考 |
 | --- | --- | --- |
@@ -120,7 +120,7 @@ cargo install --locked --force --git https://github.com/AimesSoft/Bern.git --rev
 获取仓库并运行测试、检查与启动应用：
 
 ```sh
-git clone https://github.com/MCDFsteve/Dlanor.git
+git clone https://github.com/AimesSoft/Dlanor.git
 cd Dlanor
 cargo test --workspace --locked
 bern check

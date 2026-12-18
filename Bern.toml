@@ -2,7 +2,7 @@
 
 [app]
 id = "dlanor"
-bundle_id = "com.mcdfsteve.dlanor"
+bundle_id = "com.aimessoft.dlanor"
 version = "0.1.0"
 name = { "zh-Hans" = "Dlanor", "en" = "Dlanor" }
 

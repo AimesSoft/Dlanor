@@ -815,14 +815,14 @@ pub fn settings_view(app: dlanor::Client, #[session] settings: SettingsDraft) ->
                                     label: tr! { "zh-Hans" => "GitHub 仓库", "en" => "GitHub Repository" },
                                     icon: "link",
                                     width: fill
-                                ) => app.open_url("https://github.com/MCDFsteve/Dlanor")
+                                ) => app.open_url("https://github.com/AimesSoft/Dlanor")
 
                                 Button(
                                     id: about_open_releases,
                                     label: tr! { "zh-Hans" => "版本发布与下载", "en" => "Releases & Downloads" },
                                     icon: "arrow.down.circle",
                                     width: fill
-                                ) => app.open_url("https://github.com/MCDFsteve/Dlanor/releases")
+                                ) => app.open_url("https://github.com/AimesSoft/Dlanor/releases")
 
                                 Button(
                                     id: about_open_bern,

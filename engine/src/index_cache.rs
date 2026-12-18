@@ -626,7 +626,7 @@ mod macos_fsevents {
             return None;
         }
 
-        let label = CString::new("com.mcdfsteve.dlanor.fsevents").ok()?;
+        let label = CString::new("com.aimessoft.dlanor.fsevents").ok()?;
         let queue = unsafe { dispatch_queue_create(label.as_ptr(), std::ptr::null()) };
         if queue.is_null() {
             unsafe {

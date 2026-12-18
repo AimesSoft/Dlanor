@@ -78,7 +78,12 @@ impl TraySettings {
         let Some(path) = settings_file_path() else {
             return Self::default();
         };
-        let Ok(raw) = std::fs::read_to_string(&path) else {
+        let raw = std::fs::read_to_string(&path).or_else(|_| {
+            legacy_settings_file_path()
+                .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound))
+                .and_then(std::fs::read_to_string)
+        });
+        let Ok(raw) = raw else {
             return Self::default();
         };
         serde_json::from_str::<Self>(&raw)
@@ -107,7 +112,7 @@ fn settings_file_path() -> Option<PathBuf> {
             PathBuf::from(home)
                 .join("Library")
                 .join("Application Support")
-                .join("com.mcdfsteve.dlanor")
+                .join("com.aimessoft.dlanor")
                 .join("settings.json"),
         )
     }
@@ -132,6 +137,24 @@ fn settings_file_path() -> Option<PathBuf> {
                 .join("dlanor")
                 .join("settings.json"),
         )
+    }
+}
+
+fn legacy_settings_file_path() -> Option<PathBuf> {
+    #[cfg(target_os = "macos")]
+    {
+        let home = std::env::var_os("HOME")?;
+        Some(
+            PathBuf::from(home)
+                .join("Library")
+                .join("Application Support")
+                .join("com.mcdfsteve.dlanor")
+                .join("settings.json"),
+        )
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        None
     }
 }
 

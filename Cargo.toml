@@ -7,7 +7,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT"
-repository = "https://github.com/MCDFsteve/Dlanor"
+repository = "https://github.com/AimesSoft/Dlanor"
 publish = false
 
 [profile.dev.package."*"]
